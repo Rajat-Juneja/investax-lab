@@ -19,26 +19,47 @@ const UserDashboard = () => {
 
   const [notes, setNotes] = useState(localStorage.getItem("notes") || "");
   const audioRef = useRef(new Audio(notificationSound));
+  const [selectedFilter, setSelectedFilter] = useState("all")
+  const [searchText, setSearchText] = useState("")
 
   // 🔹 Ensure page starts from top when component loads
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  useEffect(() => {
-    const storedTasks = JSON.parse(localStorage.getItem("tasks")) || [];
+  const fillTasksInState = (filter, searchText) => {
+    let storedTasks = JSON.parse(localStorage.getItem("tasks")) || [];
+    if (filter) {
+      if (filter === "all") {
+        storedTasks = storedTasks
+      } else {
+        if(filter === "completed") storedTasks = storedTasks.filter(storedTask => storedTask.progress === 100)
+        else storedTasks = storedTasks.filter(storedTask => storedTask.progress !== 100)
+      }
+    }
+    if (searchText && searchText.length > 0) {
+      storedTasks = storedTasks.filter(storedTask => storedTask.title.includes(searchText))
+    }
     const categorizedTasks = {
       "To Do": storedTasks.filter((task) => task.progress <= 40),
       "In Progress": storedTasks.filter((task) => task.progress > 40 && task.progress <= 80),
       Completed: storedTasks.filter((task) => task.progress > 80),
     };
     setTasks(categorizedTasks);
-    checkDeadlines(storedTasks);
+    !filter && checkDeadlines(storedTasks);
+  }
+
+  useEffect(() => {
+    fillTasksInState()
   }, []);
 
   useEffect(() => {
     localStorage.setItem("notes", notes);
   }, [notes]);
+
+  useEffect(() => {
+    fillTasksInState(selectedFilter, searchText)
+  }, [selectedFilter, searchText])
 
   const checkDeadlines = (tasks) => {
     const today = new Date().toISOString().split("T")[0];
@@ -104,6 +125,15 @@ const UserDashboard = () => {
     ],
   };
 
+  const handleTasksCompletionFilter = (e) => {
+    setSelectedFilter(e.target.value)
+  }
+
+  const handleFilterTextChange = (e) => {
+    // Can apply debounce and minimum 3 letter search, but not doing as time is limited
+    setSearchText(e.target.value)
+  }
+
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-blue-100 to-gray-100">
       <UserSidebar />
@@ -113,6 +143,13 @@ const UserDashboard = () => {
           🚀 User Dashboard
         </h2>
         <ToastContainer position="top-right" autoClose={5000} hideProgressBar />
+        <select value={selectedFilter} onChange={handleTasksCompletionFilter}>
+          <option value="all">All</option>
+          <option value="completed">Completed</option>
+          <option value="incomplete">Incomplete</option>
+        </select>
+        <br/>
+        <input type="text" value={searchText} onChange={handleFilterTextChange} />
 
         {/* Kanban Board */}
         <div className="glassmorphism p-4 rounded-xl shadow-lg bg-gradient-to-br from-white/30 to-white/10 backdrop-blur-lg border border-white/20">
